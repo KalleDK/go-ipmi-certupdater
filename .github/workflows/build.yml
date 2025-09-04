@@ -1,0 +1,31 @@
+on:
+  push:
+    branches:
+    - main
+
+name: Make Snapshot
+jobs:
+  gorelease:
+    name: Build Binary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+           go-version-file: 'go.mod'
+      - name: Build packages
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: latest
+          args: release --clean --snapshot
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'ipmi-certupdater-archive'
+          path: |
+            ./dist/*.zip
+            ./dist/*.tar.gz
+            ./dist/*.apk
+            ./dist/*.deb
+          if-no-files-found: error

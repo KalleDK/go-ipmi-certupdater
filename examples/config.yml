@@ -1,0 +1,3 @@
+host: ipmi.local
+username: admin
+password: secretpassword
