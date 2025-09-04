@@ -2,6 +2,7 @@ package certupdater
 
 import (
 	"bytes"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
@@ -118,9 +119,15 @@ func (s *Session) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func NewClient(host string, username string, password string) Client {
+func NewClient(host string, username string, password string, allowInsecure bool) Client {
+	var transport *http.Transport
+	if allowInsecure {
+		transport = &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+		}
+	}
 	return Client{
-		http_client: &http.Client{},
+		http_client: &http.Client{Transport: transport},
 		username:    username,
 		password:    password,
 		base_url:    fmt.Sprintf("https://%s/redfish/v1", host),
