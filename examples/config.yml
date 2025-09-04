@@ -1,3 +1,4 @@
 host: ipmi.local
 username: admin
 password: secretpassword
+allow_insecure: true

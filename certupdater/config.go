@@ -7,9 +7,10 @@ import (
 )
 
 type Config struct {
-	Host     string
-	Username string
-	Password string
+	Host          string
+	Username      string
+	Password      string
+	AllowInsecure bool `yaml:"allow_insecure"`
 }
 
 func LoadConfig(path string) (Config, error) {

@@ -42,7 +42,7 @@ to quickly create a Cobra application.`,
 			log.Panicf("Error loading new certificate: %v", err)
 		}
 
-		client := certupdater.NewClient(config.Host, config.Username, config.Password, insecure)
+		client := certupdater.NewClient(config.Host, config.Username, config.Password, config.AllowInsecure)
 
 		cert, err := client.GetCertificate(1)
 		if err != nil {
@@ -80,9 +80,8 @@ func Execute() {
 }
 
 var cfgFile string
-var insecure bool
 
 func init() {
 	rootCmd.PersistentFlags().StringVarP(&cfgFile, "config", "c", "config.yml", "config file")
-	rootCmd.PersistentFlags().BoolVarP(&insecure, "insecure", "i", false, "Allow insecure connections")
+
 }
