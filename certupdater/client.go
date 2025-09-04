@@ -380,8 +380,6 @@ func (c *CertificateInfo) UnmarshalJSON(data []byte) error {
 		ID                string
 		CertificateString string
 		CertificateType   string
-		ValidNotBefore    time.Time
-		ValidNotAfter     time.Time
 		Subject           struct {
 			CommonName string
 		}
@@ -408,8 +406,6 @@ func (c *CertificateInfo) UnmarshalJSON(data []byte) error {
 
 	c.ID = raw.ID
 	c.Certificate = cert
-	c.ValidNotBefore = raw.ValidNotBefore
-	c.ValidNotAfter = raw.ValidNotAfter
 	c.Subject.CommonName = raw.Subject.CommonName
 	c.Issuer.CommonName = raw.Issuer.CommonName
 	c.Issuer.Organization = raw.Issuer.Organization
