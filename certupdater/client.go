@@ -1,5 +1,9 @@
 package certupdater
 
+// This file implements an HTTP client that authenticates against the
+// Redfish API exposed by IPMI/BMC devices and provides higher-level
+// operations for managing SSL certificates and sessions.
+
 import (
 	"bytes"
 	"crypto/tls"
@@ -17,6 +21,8 @@ import (
 	"time"
 )
 
+// Client holds the HTTP client and credentials used to communicate with
+// a Redfish-compatible BMC over HTTPS.
 type Client struct {
 	http_client *http.Client
 	username    string
@@ -30,6 +36,8 @@ type LoginReq struct {
 	Password string `json:"Password"`
 }
 
+// SSLCertInfo holds the validity window of the SSL certificate currently
+// installed on the BMC.
 type SSLCertInfo struct {
 	ValidFrom time.Time
 	ExpireAt  time.Time
@@ -63,6 +71,7 @@ func (c *SSLCertInfo) UnmarshalJSON(data []byte) error {
 
 }
 
+// SessionList holds the numeric IDs of all active Redfish sessions.
 type SessionList struct {
 	Members []int
 }
@@ -90,6 +99,7 @@ func (s *SessionList) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// Session represents a single Redfish session with its metadata.
 type Session struct {
 	Id          int
 	Username    string
@@ -119,6 +129,9 @@ func (s *Session) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// NewClient creates a new Client targeting the given host. When
+// allowInsecure is true the TLS certificate presented by the BMC is not
+// verified — useful for devices that ship with self-signed certificates.
 func NewClient(host string, username string, password string, allowInsecure bool) Client {
 	var transport *http.Transport
 	if allowInsecure {
@@ -173,6 +186,9 @@ func (c *Client) setAuth(header http.Header) error {
 	return nil
 }
 
+// Do attaches authentication headers to req, executes it, and decodes the
+// JSON response body into response. It returns an error if authentication
+// fails, if the request fails, or if the server returns a non-200 status.
 func (c *Client) Do(req *http.Request, response any) error {
 
 	if err := c.setAuth(req.Header); err != nil {
@@ -186,7 +202,7 @@ func (c *Client) Do(req *http.Request, response any) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("failed to %s %s: %s", req.Method, req.RequestURI, resp.Status)
+		return fmt.Errorf("failed to %s %s: %s", req.Method, req.URL.String(), resp.Status)
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
@@ -196,6 +212,8 @@ func (c *Client) Do(req *http.Request, response any) error {
 	return nil
 }
 
+// Get performs an authenticated GET request against path (relative to the
+// Redfish v1 base URL) and decodes the response into response.
 func (c *Client) Get(path string, response any) error {
 
 	req, err := http.NewRequest("GET", c.base_url+path, nil)
@@ -207,6 +225,8 @@ func (c *Client) Get(path string, response any) error {
 
 }
 
+// PostJSON performs an authenticated POST request with a JSON-encoded body
+// against path and decodes the JSON response into response.
 func (c *Client) PostJSON(path string, body any, response any) error {
 
 	payload, err := func() (io.Reader, error) {
@@ -233,12 +253,16 @@ func (c *Client) PostJSON(path string, body any, response any) error {
 
 }
 
+// FileContent describes a file to be included in a multipart POST upload.
 type FileContent struct {
 	Name string
 	Type string
 	Data []byte
 }
 
+// PostFile performs an authenticated multipart POST request against path,
+// attaching each FileContent as a form file part, and decodes the JSON
+// response into response.
 func (c *Client) PostFile(path string, response any, files ...FileContent) error {
 
 	var (
@@ -275,6 +299,8 @@ func (c *Client) PostFile(path string, response any, files ...FileContent) error
 
 }
 
+// GetCertInfo returns the validity window of the SSL certificate currently
+// installed on the BMC.
 func (c *Client) GetCertInfo() (SSLCertInfo, error) {
 	var resp SSLCertInfo
 	if err := c.Get("/UpdateService/SSLCert", &resp); err != nil {
@@ -283,6 +309,7 @@ func (c *Client) GetCertInfo() (SSLCertInfo, error) {
 	return resp, nil
 }
 
+// GetSessions returns the list of all active Redfish sessions on the BMC.
 func (c *Client) GetSessions() (SessionList, error) {
 	var resp SessionList
 	if err := c.Get("/SessionService/Sessions", &resp); err != nil {
@@ -291,6 +318,7 @@ func (c *Client) GetSessions() (SessionList, error) {
 	return resp, nil
 }
 
+// GetSession returns details about the session identified by id.
 func (c *Client) GetSession(id int) (Session, error) {
 	var resp Session
 	if err := c.Get(fmt.Sprintf("/SessionService/Sessions/%d", id), &resp); err != nil {
@@ -299,6 +327,8 @@ func (c *Client) GetSession(id int) (Session, error) {
 	return resp, nil
 }
 
+// ResetIPMI triggers a BMC reset via the Redfish Manager.Reset action.
+// The BMC will become temporarily unavailable while it restarts.
 func (c *Client) ResetIPMI() error {
 	var resp struct {
 		Success struct {
@@ -326,6 +356,8 @@ func readFileContent(path string, mime string) (FileContent, error) {
 	}, nil
 }
 
+// UploadCert uploads the PEM certificate at certFilepath and the private key
+// at keyFilepath to the BMC, replacing its current TLS certificate.
 func (c *Client) UploadCert(certFilepath string, keyFilepath string) error {
 	certFile, err := readFileContent(certFilepath, "cert_file")
 	if err != nil {
@@ -359,6 +391,8 @@ func (c *Client) UploadCert(certFilepath string, keyFilepath string) error {
 	return nil
 }
 
+// CertificateInfo holds details about a certificate retrieved from the BMC
+// via the Redfish HTTPS certificate endpoint.
 type CertificateInfo struct {
 	ID             string
 	Certificate    *x509.Certificate
@@ -415,6 +449,8 @@ func (c *CertificateInfo) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// GetCertificate retrieves the certificate with the given id from the BMC's
+// HTTPS certificate store.
 func (c *Client) GetCertificate(id int) (CertificateInfo, error) {
 	var resp CertificateInfo
 	if err := c.Get(fmt.Sprintf("/Managers/1/NetworkProtocol/HTTPS/Certificates/%d", id), &resp); err != nil {

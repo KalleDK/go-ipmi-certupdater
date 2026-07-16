@@ -11,16 +11,13 @@ import (
 
 // rootCmd represents the base command when called without any subcommands
 var rootCmd = &cobra.Command{
-	Use:   "go-amt-certupdater",
-	Short: "A brief description of your application",
-	Long: `A longer description that spans multiple lines and likely contains
-examples and usage of using your application. For example:
-
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
-	// Uncomment the following line if your bare application
-	// has an action associated with it:
+	Use:   "ipmi-certupdater",
+	Short: "Update the TLS certificate on an IPMI/BMC device",
+	Long: `ipmi-certupdater reads a certificate and private key produced by a
+Lego ACME client (via the LEGO_CERT_PATH and LEGO_CERT_KEY_PATH environment
+variables) and uploads them to a Redfish-compatible BMC when the installed
+certificate differs from the new one. After a successful upload the BMC is
+reset so the new certificate takes effect.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		private_key_path := os.Getenv("LEGO_CERT_KEY_PATH")
 		cert_path := os.Getenv("LEGO_CERT_PATH")
@@ -39,14 +36,14 @@ to quickly create a Cobra application.`,
 
 		new_cert, err := certupdater.LoadCertificate(cert_path)
 		if err != nil {
-			log.Panicf("Error loading new certificate: %v", err)
+			log.Fatalf("Error loading new certificate: %v", err)
 		}
 
 		client := certupdater.NewClient(config.Host, config.Username, config.Password, config.AllowInsecure)
 
 		cert, err := client.GetCertificate(1)
 		if err != nil {
-			log.Panicf("Error getting current certificate: %v", err)
+			log.Fatalf("Error getting current certificate: %v", err)
 		}
 
 		if cert.Certificate.Equal(new_cert) {
@@ -58,12 +55,12 @@ to quickly create a Cobra application.`,
 
 		err = client.UploadCert(cert_path, private_key_path)
 		if err != nil {
-			log.Panicf("Error uploading certificate: %v", err)
+			log.Fatalf("Error uploading certificate: %v", err)
 		}
 
 		err = client.ResetIPMI()
 		if err != nil {
-			log.Panicf("Error resetting IPMI: %v", err)
+			log.Fatalf("Error resetting IPMI: %v", err)
 		}
 
 		fmt.Println("Certificate uploaded and IPMI reset successfully.")
