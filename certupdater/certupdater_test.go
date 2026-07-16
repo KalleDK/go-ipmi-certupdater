@@ -108,6 +108,7 @@ func TestLoadCertificate_InvalidDER(t *testing.T) {
 // ---- SSLCertInfo.UnmarshalJSON ---------------------------------------------
 
 func TestSSLCertInfoUnmarshalJSON_OK(t *testing.T) {
+	// Note: "VaildFrom" is the misspelled field name used by the actual BMC API.
 	raw := `{"VaildFrom":"Jan  2 15:04:05 2006 UTC","GoodTHRU":"Jan  3 15:04:05 2006 UTC"}`
 
 	var info SSLCertInfo
@@ -127,6 +128,7 @@ func TestSSLCertInfoUnmarshalJSON_OK(t *testing.T) {
 }
 
 func TestSSLCertInfoUnmarshalJSON_BadValidFrom(t *testing.T) {
+	// Note: "VaildFrom" is the misspelled field name used by the actual BMC API.
 	raw := `{"VaildFrom":"not-a-date","GoodTHRU":"Jan  3 15:04:05 2006 UTC"}`
 	var info SSLCertInfo
 	if err := json.Unmarshal([]byte(raw), &info); err == nil {
@@ -135,6 +137,7 @@ func TestSSLCertInfoUnmarshalJSON_BadValidFrom(t *testing.T) {
 }
 
 func TestSSLCertInfoUnmarshalJSON_BadGoodTHRU(t *testing.T) {
+	// Note: "VaildFrom" is the misspelled field name used by the actual BMC API.
 	raw := `{"VaildFrom":"Jan  2 15:04:05 2006 UTC","GoodTHRU":"not-a-date"}`
 	var info SSLCertInfo
 	if err := json.Unmarshal([]byte(raw), &info); err == nil {
